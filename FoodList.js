@@ -1,4 +1,5 @@
 // FoodList.js
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -9,6 +10,7 @@ import {
   TouchableOpacity,
   FlatList,
   Dimensions,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -35,10 +37,38 @@ const allFoodItems = [
   // Bạn có thể thêm nhiều món hơn
 ];
 
-const FoodList = () => {
+const FoodList = ({ navigation }) => {
   const [searchText, setSearchText] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filteredFoods, setFilteredFoods] = useState(allFoodItems);
+  const [favorites, setFavorites] = useState([])
+
+  useEffect(() => {
+    const loadFavorites = async () => {
+      try {
+        const jsonValue = await AsyncStorage.getItem('@list_fav');
+        if (jsonValue != null) {
+          const parsed = JSON.parse(jsonValue);
+          setFavorites(Array.isArray(parsed) ? parsed : []);
+        }
+      } catch (e) {
+        console.log("Load favorites error:", e);
+      }
+    }
+    loadFavorites()
+
+    const checkToken = async () => {
+      try {
+        const token = await AsyncStorage.getItem("@jwt_token");
+        if (!token) {
+          navigation.navigate("Login");
+        }
+      } catch (err) {
+        console.log(err);
+      }
+    };
+    checkToken();
+  }, [navigation])
 
   // Debounce logic: chờ 300ms sau khi người dùng ngừng gõ
   useEffect(() => {
@@ -62,6 +92,30 @@ const FoodList = () => {
     }
   }, [debouncedSearch]);
 
+  const addFavoriteFood = async (item) => {
+    try {
+      const currentFav = [...favorites];
+      const isAlreadyFav = currentFav.some(fav => fav.id === item.id);
+
+      let newFavorites;
+      if (isAlreadyFav) {
+        newFavorites = currentFav.filter(fav => fav.id !== item.id);
+        Alert.alert("Đã bỏ yêu thích", `${item.name} đã được gỡ khỏi danh sách yêu thích`);
+      } else {
+        newFavorites = [...currentFav, item];
+        Alert.alert("Yêu thích", `${item.name} đã được thêm vào danh sách yêu thích`);
+      }
+
+      await AsyncStorage.setItem('@list_fav', JSON.stringify(newFavorites));
+
+      setFavorites(newFavorites);
+
+    } catch (error) {
+      console.log("Lưu favorite lỗi:", error);
+      Alert.alert("Lỗi", "Không thể lưu món yêu thích");
+    }
+  };
+
   const renderCategory = ({ item }) => (
     <TouchableOpacity style={styles.categoryItem}>
       <Image source={{ uri: item.image }} style={styles.categoryImage} />
@@ -69,35 +123,38 @@ const FoodList = () => {
     </TouchableOpacity>
   );
 
-  const renderFoodItem = ({ item }) => (
-    <View style={styles.foodCard}>
-      <Image source={{ uri: item.image }} style={styles.foodImage} />
-      <View style={styles.foodInfo}>
-        <Text style={styles.foodName} numberOfLines={1}>{item.name}</Text>
-        <Text style={styles.foodPrice}>${item.price.toFixed(2)}</Text>
+  const renderFoodItem = ({ item }) => {
+    const isFavorite = favorites.some(fav => fav.id === item.id)
+    return (
+      <View style={styles.foodCard}>
+        <Image source={{ uri: item.image }} style={styles.foodImage} />
+        <View style={styles.foodInfo}>
+          <Text style={styles.foodName} numberOfLines={1}>{item.name}</Text>
+          <Text style={styles.foodPrice}>${item.price.toFixed(2)}</Text>
+        </View>
+        <TouchableOpacity style={styles.addButton}>
+          <Text style={styles.addButtonText}>ADD CART</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.favoriteButton}
+          onPress={() => addFavoriteFood(item)}
+        >
+          <Icon
+            name={isFavorite ? "heart" : "heart-outline"}
+            size={22}
+            color={isFavorite ? "#FF3B30" : "#FF6B6B"}
+          />
+        </TouchableOpacity>
       </View>
-      <TouchableOpacity style={styles.addButton}>
-        <Text style={styles.addButtonText}>ADD CART</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.favoriteIcon}>
-        <Icon name="heart-outline" size={20} color="#FF6B6B" />
-      </TouchableOpacity>
-    </View>
-  );
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity>
-          <Icon name="arrow-back" size={28} color="#fff" />
-        </TouchableOpacity>
         <Text style={styles.headerTitle}>Different Kind of Food</Text>
-        <TouchableOpacity>
-          <Icon name="menu" size={28} color="#fff" />
-        </TouchableOpacity>
       </View>
-
       {/* Search Bar - đã có sẵn, giờ kết nối với state */}
       <View style={styles.searchContainer}>
         <Icon name="search" size={20} color="#aaa" style={styles.searchIcon} />
@@ -155,12 +212,12 @@ const styles = StyleSheet.create({
   // ... giữ nguyên các style cũ, chỉ thêm/mở rộng một số
   safeArea: { flex: 1, backgroundColor: '#0F0F0F' },
   header: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: '#1A1A1A',
+    textAlign: 'center'
   },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#fff' },
   searchContainer: {
@@ -171,6 +228,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginVertical: 12,
     paddingHorizontal: 12,
+    textAlign: 'center'
   },
   searchIcon: { marginRight: 8 },
   searchInput: {
@@ -218,7 +276,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
-  favoriteIcon: {
+  favoriteButton: {
     position: 'absolute',
     top: 12,
     right: 12,

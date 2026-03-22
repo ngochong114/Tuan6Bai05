@@ -13,7 +13,9 @@ import {
   SafeAreaView,
   Dimensions,
   StatusBar,
+  Alert
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import Icon from 'react-native-vector-icons/Ionicons';
 import FoodList from './FoodList'; // FoodList của bạn (dark theme)
@@ -97,9 +99,20 @@ const LoginScreen = ({ navigation }) => {
 
   const handleLogin = () => {
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+    setTimeout(async () => {
+      try {
+        if (email === 'user@app.local' && password === '123'){
+          const token = "token"
+          await AsyncStorage.setItem("@jwt_token", token)
+          console.log(`User ${email} logged in`)
+          navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+        } else {
+          Alert.alert("Login failed", "Wrong email or password!")
+        }
+      } catch (error) {
+        console.log('Failed to login: ', error)
+      }
+      setLoading(false)
     }, 1200);
   };
 
@@ -156,29 +169,38 @@ const LoginScreen = ({ navigation }) => {
 const HistoryScreen = () => (
   <View style={{ flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center' }}>
     <Icon name="receipt-outline" size={100} color={COLORS.textTertiary} />
-    <Text style={{ color: COLORS.textPrimary, fontSize: 22, marginTop: 20 }}>Chưa có đơn hàng nào</Text>
+    <Text style={{ color: COLORS.textPrimary, fontSize: 22, marginTop: 20 }}>Chưa có món nào</Text>
   </View>
 );
 
-const HomeScreen = () => (
+const Favorites = () => (
   <View style={{ flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center' }}>
     <Icon name="receipt-outline" size={100} color={COLORS.textTertiary} />
-    <Text style={{ color: COLORS.textPrimary, fontSize: 22, marginTop: 20 }}>Chưa có đơn hàng nào</Text>
+    <Text style={{ color: COLORS.textPrimary, fontSize: 22, marginTop: 20 }}>Chưa có món nào</Text>
   </View>
 );
 
-const LogoutScreen = ({ navigation }) => (
+const LogoutScreen = ({ navigation }) => {
+  const handleLogout = async () => {
+  try {
+    await AsyncStorage.removeItem("@jwt_token")
+    navigation.reset({ index: 0, routes: [{ name: 'Login' }] })
+  } catch (error) {
+    console.log(error)
+  }
+}
+  return (
   <View style={{ flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
     <Icon name="log-out-outline" size={100} color={COLORS.primary} />
     <Text style={{ color: COLORS.textPrimary, fontSize: 26, marginTop: 20 }}>Bạn muốn đăng xuất?</Text>
     <TouchableOpacity
       style={{ backgroundColor: COLORS.error, borderRadius: 16, paddingVertical: 16, width: '80%', alignItems: 'center', marginTop: 32 }}
-      onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })}
+      onPress={handleLogout}
     >
       <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>ĐĂNG XUẤT</Text>
     </TouchableOpacity>
   </View>
-);
+)}
 
 // Drawer Navigator
 const Drawer = createDrawerNavigator();
@@ -186,7 +208,7 @@ const Drawer = createDrawerNavigator();
 const AppNavigator = () => {
   return (
     <Drawer.Navigator
-      initialRouteName="Login"
+      initialRouteName="Home"
       drawerContent={(props) => <CustomDrawerContent {...props} />}
       screenOptions={{
         drawerStyle: { width: width * 0.78, backgroundColor: 'transparent' },
@@ -200,8 +222,8 @@ const AppNavigator = () => {
       }}
     >
       <Drawer.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
-      <Drawer.Screen name="Home" component={HomeScreen} options={{ title: 'Trang chủ' }} />
-      <Drawer.Screen name="Favorites" component={FoodList} options={{ title: 'Yêu thích' }} />
+      <Drawer.Screen name="Home" component={FoodList} options={{ title: 'Trang chủ' }} />
+      <Drawer.Screen name="Favorites" component={Favorites} options={{ title: 'Yêu thích' }} />
       <Drawer.Screen name="History" component={HistoryScreen} options={{ title: 'Lịch sử' }} />
       <Drawer.Screen name="Logout" component={LogoutScreen} options={{ headerShown: false }} />
     </Drawer.Navigator>
